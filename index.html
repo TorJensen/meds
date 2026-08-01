@@ -1,0 +1,604 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#111827">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <title>💊 Meds</title>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg: #111827;
+      --card: #1f2937;
+      --border: #374151;
+      --text: #f9fafb;
+      --subtext: #9ca3af;
+      --green: #34d399;
+      --green-dim: rgba(52,211,153,0.15);
+      --green-border: rgba(52,211,153,0.55);
+      --red: #f87171;
+      --blue: #60a5fa;
+    }
+
+    html, body { height: 100%; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100dvh;
+    }
+
+    /* ── Login screen ─────────────────────────── */
+    #loginScreen {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      min-height: 100dvh;
+      padding: 40px 24px;
+      gap: 32px;
+    }
+
+    .login-logo { font-size: 3.5rem; }
+
+    .login-title {
+      font-size: 1.6rem;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+    }
+
+    .login-sub {
+      font-size: 0.9rem;
+      color: var(--subtext);
+      text-align: center;
+      max-width: 260px;
+      line-height: 1.5;
+    }
+
+    .google-btn {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      background: #fff;
+      color: #1f1f1f;
+      border: none;
+      border-radius: 12px;
+      padding: 14px 24px;
+      font-size: 1rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: opacity 0.2s, transform 0.1s;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .google-btn:active { transform: scale(0.97); opacity: 0.85; }
+    .google-btn:disabled { opacity: 0.5; cursor: default; }
+
+    .google-icon {
+      width: 20px;
+      height: 20px;
+      flex-shrink: 0;
+    }
+
+    /* ── App screen ───────────────────────────── */
+    #appScreen {
+      display: none;
+      flex-direction: column;
+      min-height: 100dvh;
+      padding:
+        max(env(safe-area-inset-top, 0px), 16px)
+        max(env(safe-area-inset-right, 0px), 16px)
+        max(env(safe-area-inset-bottom, 0px), 88px)
+        max(env(safe-area-inset-left, 0px), 16px);
+    }
+
+    header {
+      text-align: center;
+      padding: 24px 0 6px;
+    }
+    header h1 { font-size: 1.25rem; font-weight: 700; letter-spacing: -0.01em; }
+    .date-label { font-size: 0.82rem; color: var(--subtext); margin-top: 4px; }
+
+    .summary { display: flex; justify-content: center; margin: 16px 0 18px; }
+    .pill {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 7px 22px;
+      font-size: 0.875rem;
+      color: var(--subtext);
+      transition: background 0.3s, border-color 0.3s, color 0.3s;
+    }
+    .pill.done {
+      background: var(--green-dim);
+      border-color: var(--green-border);
+      color: var(--green);
+      font-weight: 600;
+    }
+
+    /* ── Cards ────────────────────────────────── */
+    .cards {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      max-width: 500px;
+      width: 100%;
+      margin: 0 auto;
+    }
+
+    .card {
+      background: var(--card);
+      border: 2px solid var(--border);
+      border-radius: 18px;
+      padding: 18px 18px 15px;
+      cursor: pointer;
+      transition: border-color 0.2s, background 0.2s, transform 0.1s;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+    .card:active { transform: scale(0.965); }
+    .card.taken {
+      border-color: var(--green-border);
+      background: linear-gradient(150deg, #1f2937 40%, #022c22);
+    }
+
+    .card-top { display: flex; align-items: center; gap: 14px; }
+
+    .med-icon {
+      width: 48px; height: 48px;
+      border-radius: 12px;
+      background: var(--border);
+      display: flex; align-items: center; justify-content: center;
+      font-size: 1.5rem;
+      flex-shrink: 0;
+      transition: background 0.2s;
+    }
+    .card.taken .med-icon { background: rgba(52,211,153,0.15); }
+
+    .med-info { flex: 1; min-width: 0; }
+    .med-name { font-size: 1rem; font-weight: 600; }
+    .med-status {
+      font-size: 0.77rem;
+      color: var(--subtext);
+      margin-top: 3px;
+      min-height: 1em;
+      transition: color 0.2s;
+    }
+    .card.taken .med-status { color: var(--green); }
+
+    .check-ring {
+      width: 32px; height: 32px;
+      border-radius: 50%;
+      border: 2px solid var(--border);
+      display: flex; align-items: center; justify-content: center;
+      flex-shrink: 0;
+      transition: background 0.2s, border-color 0.2s;
+    }
+    .card.taken .check-ring { background: var(--green); border-color: var(--green); }
+    .check-ring svg { opacity: 0; transition: opacity 0.15s; }
+    .card.taken .check-ring svg { opacity: 1; }
+
+    /* History */
+    .history {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      margin-top: 13px;
+      padding-top: 12px;
+      border-top: 1px solid var(--border);
+    }
+    .hist-label {
+      font-size: 0.65rem;
+      color: var(--subtext);
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      flex-shrink: 0;
+      margin-right: 2px;
+    }
+    .dot {
+      width: 9px; height: 9px;
+      border-radius: 50%;
+      background: var(--border);
+      flex-shrink: 0;
+      transition: background 0.2s;
+    }
+    .dot.taken { background: var(--green); }
+    .dot.today { outline: 2px solid var(--blue); outline-offset: 2px; }
+
+    /* State messages */
+    .state-msg {
+      text-align: center;
+      padding: 40px 20px;
+      color: var(--subtext);
+      font-size: 0.9rem;
+    }
+    .state-msg.error { color: var(--red); }
+
+    /* Toast */
+    #toast {
+      position: fixed;
+      bottom: 76px; left: 50%;
+      transform: translateX(-50%) translateY(16px);
+      background: #374151;
+      color: var(--text);
+      padding: 9px 18px;
+      border-radius: 999px;
+      font-size: 0.82rem;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.25s, transform 0.25s;
+      white-space: nowrap;
+      z-index: 200;
+    }
+    #toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+    /* Footer */
+    footer {
+      position: fixed;
+      bottom: 0; left: 0; right: 0;
+      background: rgba(17,24,39,0.9);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border-top: 1px solid var(--border);
+      padding: 9px 20px max(env(safe-area-inset-bottom, 0px), 9px);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 0.72rem;
+      color: var(--subtext);
+    }
+    .signout-btn {
+      background: none;
+      border: none;
+      color: var(--subtext);
+      font-size: 0.72rem;
+      cursor: pointer;
+      padding: 4px 0;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .signout-btn:hover { color: var(--red); }
+
+    /* Spinner */
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .spinner {
+      display: inline-block;
+      width: 14px; height: 14px;
+      border: 2px solid var(--border);
+      border-top-color: var(--green);
+      border-radius: 50%;
+      animation: spin 0.7s linear infinite;
+      vertical-align: middle;
+      margin-right: 5px;
+    }
+    .spinner-sm {
+      display: inline-block;
+      width: 10px; height: 10px;
+      border: 1.5px solid rgba(255,255,255,0.3);
+      border-top-color: #555;
+      border-radius: 50%;
+      animation: spin 0.7s linear infinite;
+      vertical-align: middle;
+    }
+  </style>
+</head>
+<body>
+
+<!-- ── Login screen ──────────────────────────────────── -->
+<div id="loginScreen">
+  <div class="login-logo">💊</div>
+  <div>
+    <div class="login-title">Meds</div>
+  </div>
+  <div class="login-sub">Sign in to track your daily medications</div>
+  <button class="google-btn" id="googleBtn" onclick="signIn()">
+    <svg class="google-icon" viewBox="0 0 24 24">
+      <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/>
+      <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/>
+      <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l3.66-2.84z"/>
+      <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"/>
+    </svg>
+    Continue with Google
+  </button>
+</div>
+
+<!-- ── App screen ────────────────────────────────────── -->
+<div id="appScreen">
+  <header>
+    <h1>💊 Meds</h1>
+    <div class="date-label" id="dateLabel">—</div>
+  </header>
+
+  <div class="summary">
+    <div class="pill" id="summaryPill"><span class="spinner"></span>Loading…</div>
+  </div>
+
+  <div class="cards" id="cardsContainer">
+    <div class="state-msg"><span class="spinner"></span> Loading medications…</div>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<footer id="appFooter" style="display:none">
+  <span>Synced · <span id="syncTime">—</span></span>
+  <button class="signout-btn" onclick="signOut()">Sign out</button>
+</footer>
+
+<script>
+// ── Supabase client ──────────────────────────────────────
+const SB_URL = 'https://xtdqbchblngnlkswkvtu.supabase.co';
+const SB_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Inh0ZHFiY2hibG5nbmxrc3drdnR1Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODUzMzI4MjcsImV4cCI6MjEwMDkwODgyN30.SISUs48_niWSbw7OUV9f3ybFPiNC9vgPpcHd6Zqy6nw';
+
+const { createClient } = window.supabase;
+const db = createClient(SB_URL, SB_KEY);
+
+// ── Auth ─────────────────────────────────────────────────
+async function signIn() {
+  const btn = document.getElementById('googleBtn');
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spinner-sm"></span> Redirecting…';
+  await db.auth.signInWithOAuth({
+    provider: 'google',
+    options: { redirectTo: window.location.origin + window.location.pathname }
+  });
+}
+
+async function signOut() {
+  await db.auth.signOut();
+}
+
+db.auth.onAuthStateChange((event, session) => {
+  if (session) {
+    showApp();
+  } else {
+    showLogin();
+  }
+});
+
+function showLogin() {
+  document.getElementById('loginScreen').style.display = 'flex';
+  document.getElementById('appScreen').style.display = 'none';
+  document.getElementById('appFooter').style.display = 'none';
+  const btn = document.getElementById('googleBtn');
+  btn.disabled = false;
+  btn.innerHTML = `
+    <svg class="google-icon" viewBox="0 0 24 24">
+      <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/>
+      <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/>
+      <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l3.66-2.84z"/>
+      <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"/>
+    </svg>
+    Continue with Google`;
+}
+
+function showApp() {
+  document.getElementById('loginScreen').style.display = 'none';
+  document.getElementById('appScreen').style.display = 'flex';
+  document.getElementById('appFooter').style.display = 'flex';
+  loadApp();
+}
+
+// ── Date helpers ─────────────────────────────────────────
+function localDate(offsetDays = 0) {
+  const d = new Date();
+  d.setDate(d.getDate() + offsetDays);
+  return [
+    d.getFullYear(),
+    String(d.getMonth() + 1).padStart(2, '0'),
+    String(d.getDate()).padStart(2, '0')
+  ].join('-');
+}
+
+function fmtLong(str) {
+  return new Date(str + 'T12:00:00').toLocaleDateString('en-GB', {
+    weekday: 'long', day: 'numeric', month: 'long'
+  });
+}
+
+function fmtTime(iso) {
+  if (!iso) return '';
+  return new Date(iso).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+}
+
+// ── Icon map ─────────────────────────────────────────────
+const ICONS = { acarizax: '🌿', itulazax: '💙', vitamin: '☀️', omega: '🐟', zinc: '🔩', magnesium: '🪨' };
+function medIcon(name) {
+  const l = (name || '').toLowerCase();
+  for (const [k, v] of Object.entries(ICONS)) if (l.includes(k)) return v;
+  return '💊';
+}
+
+// ── State ─────────────────────────────────────────────────
+const TODAY = localDate(0);
+let meds = [], logs = {}, hist = {}, busy = {};
+
+// ── Data ──────────────────────────────────────────────────
+async function loadMeds() {
+  const { data, error } = await db.from('medications')
+    .select('id, name, active')
+    .eq('active', true)
+    .order('name');
+  if (error) throw error;
+  return data || [];
+}
+
+async function loadTodayLogs() {
+  const { data, error } = await db.from('medication_log')
+    .select('id, medication_id, date, taken, taken_at')
+    .eq('date', TODAY);
+  if (error) throw error;
+  const map = {};
+  for (const r of (data || [])) map[r.medication_id] = r;
+  return map;
+}
+
+async function loadHistory(medIds) {
+  const since = localDate(-6);
+  const { data, error } = await db.from('medication_log')
+    .select('medication_id, date, taken')
+    .gte('date', since)
+    .lte('date', TODAY)
+    .order('date');
+  if (error) throw error;
+  const h = {};
+  for (const id of medIds) h[id] = {};
+  for (const r of (data || [])) {
+    if (h[r.medication_id] !== undefined) h[r.medication_id][r.date] = r.taken;
+  }
+  return h;
+}
+
+// ── Toggle ────────────────────────────────────────────────
+async function toggle(medId) {
+  if (busy[medId]) return;
+  busy[medId] = true;
+  patchCardStatus(medId, true);
+
+  try {
+    const existing = logs[medId];
+    if (!existing) {
+      const now = new Date().toISOString();
+      const { data, error } = await db.from('medication_log')
+        .insert({ medication_id: medId, date: TODAY, taken: true, taken_at: now })
+        .select().single();
+      if (error) throw error;
+      logs[medId] = data;
+    } else {
+      const newTaken = !existing.taken;
+      const now = newTaken ? new Date().toISOString() : null;
+      const { error } = await db.from('medication_log')
+        .update({ taken: newTaken, taken_at: now })
+        .eq('id', existing.id);
+      if (error) throw error;
+      logs[medId] = { ...existing, taken: newTaken, taken_at: now };
+    }
+    hist[medId][TODAY] = logs[medId].taken;
+    updateSync();
+  } catch (err) {
+    console.error(err);
+    toast('Error saving — check connection');
+  } finally {
+    busy[medId] = false;
+    renderCard(medId);
+    renderSummary();
+  }
+}
+
+// ── Rendering ─────────────────────────────────────────────
+function renderSummary() {
+  const pill = document.getElementById('summaryPill');
+  const taken = meds.filter(m => logs[m.id]?.taken).length;
+  const total = meds.length;
+  if (!total) { pill.textContent = '—'; return; }
+  if (taken === total) {
+    pill.textContent = 'All done ✓';
+    pill.className = 'pill done';
+  } else {
+    pill.textContent = `${taken} of ${total} taken`;
+    pill.className = 'pill';
+  }
+}
+
+function patchCardStatus(medId, loading) {
+  const el = document.getElementById('card-' + medId);
+  if (!el) return;
+  const st = el.querySelector('.med-status');
+  if (loading) st.innerHTML = '<span class="spinner"></span>';
+}
+
+function renderCard(medId) {
+  const el = document.getElementById('card-' + medId);
+  if (!el) return;
+  const log = logs[medId];
+  const taken = log?.taken || false;
+  el.className = `card${taken ? ' taken' : ''}`;
+  el.setAttribute('aria-pressed', String(taken));
+  const st = el.querySelector('.med-status');
+  st.textContent = taken ? `Logged at ${fmtTime(log?.taken_at)}` : 'Tap to mark as taken';
+  // update today's dot
+  const dots = el.querySelectorAll('.dot.today');
+  dots.forEach(d => { d.className = 'dot today' + (taken ? ' taken' : ''); });
+}
+
+function renderAll() {
+  const c = document.getElementById('cardsContainer');
+  if (!meds.length) {
+    c.innerHTML = '<div class="state-msg error">No active medications found.</div>';
+    return;
+  }
+  c.innerHTML = '';
+  for (const med of meds) {
+    const log = logs[med.id];
+    const taken = log?.taken || false;
+    const icon = medIcon(med.name);
+
+    let dots = '<span class="hist-label">7d</span>';
+    for (let i = -6; i <= 0; i++) {
+      const d = localDate(i);
+      const isTaken = hist[med.id]?.[d];
+      const isToday = d === TODAY;
+      dots += `<div class="dot${isTaken ? ' taken' : ''}${isToday ? ' today' : ''}" title="${d}"></div>`;
+    }
+
+    const card = document.createElement('div');
+    card.className = `card${taken ? ' taken' : ''}`;
+    card.id = 'card-' + med.id;
+    card.setAttribute('role', 'button');
+    card.setAttribute('aria-pressed', String(taken));
+    card.innerHTML = `
+      <div class="card-top">
+        <div class="med-icon">${icon}</div>
+        <div class="med-info">
+          <div class="med-name">${med.name}</div>
+          <div class="med-status">${taken ? `Logged at ${fmtTime(log?.taken_at)}` : 'Tap to mark as taken'}</div>
+        </div>
+        <div class="check-ring">
+          <svg width="14" height="14" viewBox="0 0 14 14" fill="none">
+            <path d="M2.5 7l3 3L11.5 4" stroke="#111827" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </div>
+      </div>
+      <div class="history">${dots}</div>`;
+    card.addEventListener('click', () => toggle(med.id));
+    c.appendChild(card);
+  }
+  renderSummary();
+}
+
+// ── Toast & sync ─────────────────────────────────────────
+let toastTimer;
+function toast(msg) {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove('show'), 3000);
+}
+
+function updateSync() {
+  document.getElementById('syncTime').textContent =
+    new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+}
+
+// ── App init ──────────────────────────────────────────────
+async function loadApp() {
+  document.getElementById('dateLabel').textContent = fmtLong(TODAY);
+  try {
+    [meds, logs] = await Promise.all([loadMeds(), loadTodayLogs()]);
+    hist = await loadHistory(meds.map(m => m.id));
+    renderAll();
+    updateSync();
+  } catch (err) {
+    console.error(err);
+    document.getElementById('cardsContainer').innerHTML =
+      `<div class="state-msg error">Failed to load: ${err.message}</div>`;
+    document.getElementById('summaryPill').textContent = 'Error';
+  }
+}
+</script>
+</body>
+</html>
